@@ -47,13 +47,13 @@ def solve(f):
 
     # Roots store negative sizes. All other entries are parent indices.
     parent = [-1] * n
-    dense = m > 16 * n
+    dense_graph = m > 16 * n
     weight = itemgetter(2)
     total = 0
     for i, edges in enumerate(buckets):
         if not edges:
             continue
-        if dense and n == 2:
+        if dense_graph and n == 2:
             w = last_link(parent, buckets[i:])
             return -1 if w is None else total + w
         if shift or i == 2048:
