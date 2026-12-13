@@ -1,56 +1,92 @@
+import gc
 import os
+from operator import itemgetter
+
+
+def last_link(parent, buckets):
+    # Only two components remain. Find the cheapest edge across their cut.
+    group = []
+    for a in range(len(parent)):
+        while parent[a] >= 0:
+            a = parent[a]
+        group.append(a)
+    for edges in buckets:
+        w = min((w for a, b, w in edges if group[a] != group[b]), default=None)
+        if w is not None:
+            return w
+    return None
+
+
+def solve(f):
+    n, m = map(int, f.readline().split())
+    if n == 1:
+        return 0
+    if m < n - 1:
+        return -1
+
+    fields = f.read().split()
+    # Aim for 11 significant bits. A larger unseen weight goes in the
+    # overflow bucket, which is always sorted on the full weight.
+    shift = max(0, max(map(int, fields[2:192:3])).bit_length() - 11)
+    values = map(int, fields)
+    del fields
+    buckets = [[] for _ in range(2049)]
+    if shift == 51:  # All legal weights fit.
+        for edge in zip(values, values, values):
+            buckets[edge[2] >> 51].append(edge)
+    else:
+        for edge in zip(values, values, values):
+            i = edge[2] >> shift
+            buckets[i if i < 2048 else 2048].append(edge)
+
+    # Roots store negative sizes. All other entries are parent indices.
+    parent = [-1] * n
+    dense = m > 16 * n
+    weight = itemgetter(2)
+    total = 0
+    for i, edges in enumerate(buckets):
+        if not edges:
+            continue
+        if dense and n == 2:
+            w = last_link(parent, buckets[i:])
+            return -1 if w is None else total + w
+        if shift or i == 2048:
+            edges.sort(key=weight)
+        for a, b, w in edges:
+            while (x := parent[a]) >= 0:
+                if (y := parent[x]) < 0:
+                    a, x = x, y
+                    break
+                parent[a] = a = y
+            while (y := parent[b]) >= 0:
+                if (z := parent[y]) < 0:
+                    b, y = y, z
+                    break
+                parent[b] = b = z
+            if a != b:
+                if x > y:
+                    a, b = b, a
+                parent[a] = x + y
+                parent[b] = a
+                total += w
+                n -= 1
+                if n == 1:
+                    return total
+    return -1
+
 
 def main():
-    inp = os.environ.get("MAKEFUN_INPUT_DIR", "/input")
-    outp = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    if os.path.isdir(inp):
-        for fn in os.listdir(inp):
-            if fn.endswith(".in"):
-                fin = os.path.join(inp, fn)
-                break
-    else:
-        fin = inp
-    with open(fin, "rb") as f:
-        tok = f.read().split()
-    n = int(tok[0]); m = int(tok[1])
-    fout = os.path.join(outp, os.path.basename(fin)[:-3] + ".out")
-    if n == 1:
-        with open(fout, "wb") as f:
-            f.write(b"0\n")
-        return
-    # pack (w, u, v) into one int: w<<32 | u<<16 | v (n<=50000 fits 16 bits,
-    # w<2^62 fits with room), so we sort plain ints instead of tuples
-    codes = [(w << 32) | (a << 16) | b
-             for w, a, b in zip(map(int, tok[4::3]), map(int, tok[2::3]), map(int, tok[3::3]))]
-    codes.sort()
-    parent = list(range(n))
-    size = [1] * n
-    total = 0
-    taken = 0
-    need = n - 1
-    for c in codes:
-        a = (c >> 16) & 0xffff
-        b = c & 0xffff
-        ra = a
-        while parent[ra] != ra:
-            parent[ra] = parent[parent[ra]]
-            ra = parent[ra]
-        rb = b
-        while parent[rb] != rb:
-            parent[rb] = parent[parent[rb]]
-            rb = parent[rb]
-        if ra != rb:
-            if size[ra] < size[rb]:
-                ra, rb = rb, ra
-            parent[rb] = ra
-            size[ra] += size[rb]
-            total += c >> 32
-            taken += 1
-            if taken == need:
-                break
-    if taken != need:
-        total = -1
-    with open(fout, "wb") as f:
-        f.write(b"%d\n" % total)
+    src = os.getenv('MAKEFUN_INPUT_DIR', '/input')
+    dst = os.getenv('MAKEFUN_OUTPUT_DIR', '/output')
+    if os.path.isdir(src):
+        src = os.path.join(src, next(f for f in os.listdir(src) if f.endswith('.in')))
+    name = os.path.basename(src)[:-3] + '.out'
+    with open(src, 'rb') as f:
+        answer = solve(f)
+    with open(os.path.join(dst, name), 'wb') as f:
+        f.write(b'%d\n' % answer)
 
+
+# The graph contains no reference cycles. Avoid GC scans of all edge tuples.
+gc.disable()
 main()
