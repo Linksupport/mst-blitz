@@ -25,7 +25,8 @@ def solve(f):
         return -1
 
     fields = f.read().split()
-    if len(fields) < 3 * m:
+    # Require exactly m triples before sampling weights or consuming the iterator.
+    if len(fields) != 3 * m:
         return -1
     # Aim for 11 significant bits. A larger unseen weight goes in the
     # overflow bucket, which is always sorted on the full weight.
