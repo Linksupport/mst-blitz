@@ -27,7 +27,10 @@ def solve(f):
     fields = f.read().split()
     # Aim for 11 significant bits. A larger unseen weight goes in the
     # overflow bucket, which is always sorted on the full weight.
-    shift = max(0, max(map(int, fields[2:192:3])).bit_length() - 11)
+    # Sample up to 64 edges across the file so a light prefix cannot
+    # by itself force most weights into the overflow bucket.
+    stride = 3 * ((m + 63) // 64)
+    shift = max(0, max(map(int, fields[2::stride])).bit_length() - 11)
     values = map(int, fields)
     del fields
     buckets = [[] for _ in range(2049)]
