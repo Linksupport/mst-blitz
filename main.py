@@ -25,6 +25,8 @@ def solve(f):
         return -1
 
     fields = f.read().split()
+    if len(fields) < 3 * m:
+        return -1
     # Aim for 11 significant bits. A larger unseen weight goes in the
     # overflow bucket, which is always sorted on the full weight.
     # Sample up to 64 edges across the file so a light prefix cannot
